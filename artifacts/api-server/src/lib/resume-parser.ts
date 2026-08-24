@@ -1,5 +1,8 @@
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
+import { getData } from "pdf-parse/worker";
+
+PDFParse.setWorker(getData());
 
 export async function extractResumeText(
   buffer: Buffer,

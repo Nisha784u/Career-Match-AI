@@ -1,9 +1,8 @@
-import crypto from "node:crypto";
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { askGemini } from "../lib/gemini";
-import { getMongoDb } from "../lib/mongodb";
+import { getSupabase } from "../lib/supabase";
 import { extractResumeText } from "../lib/resume-parser";
 
 const router: IRouter = Router();
@@ -27,28 +26,17 @@ const applicationInputSchema = z.object({
   notes: z.string().trim().max(4_000).optional().or(z.literal("")),
 });
 
-type CareerDocument = {
-  _id: string;
-  userId: string;
-  [key: string]: unknown;
-};
-
-function currentUserId(req: Express.Request): string | null {
+function currentUserId(req: Request): string | null {
   return req.isAuthenticated() ? req.user.id : null;
 }
 
-function requireUser(req: Express.Request, res: Express.Response): string | null {
+function requireUser(req: Request, res: Response): string | null {
   const userId = currentUserId(req);
   if (!userId) {
     res.status(401).json({ error: "Authentication required." });
     return null;
   }
   return userId;
-}
-
-function toPublic<T extends CareerDocument>(document: T): Omit<T, "_id" | "userId"> & { id: string } {
-  const { _id, userId: _userId, ...rest } = document;
-  return { ...rest, id: _id };
 }
 
 function toStringArray(value: unknown): string[] {
@@ -59,15 +47,92 @@ function toNumber(value: unknown, fallback = 0): number {
   return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : fallback;
 }
 
+function formatResume(row: any) {
+  return {
+    id: row.id,
+    name: row.name,
+    fileName: row.file_name,
+    fileType: row.file_type,
+    extractedText: row.extracted_text,
+    uploadedAt: row.uploaded_at,
+    isDefault: Boolean(row.is_default),
+    atsScore: row.ats_score != null ? row.ats_score : null,
+    skills: Array.isArray(row.skills) ? row.skills : [],
+    summary: row.summary ?? null,
+    analysis: row.analysis ?? null,
+  };
+}
+
+function formatJob(row: any) {
+  return {
+    id: row.id,
+    title: row.title,
+    company: row.company,
+    description: row.description,
+    createdAt: row.created_at,
+  };
+}
+
+function formatMatch(row: any) {
+  return {
+    id: row.id,
+    jobId: row.job_id,
+    resumeId: row.resume_id,
+    jobTitle: row.job_title,
+    company: row.company,
+    overallScore: toNumber(row.overall_score),
+    skillScore: toNumber(row.skill_score),
+    experienceScore: toNumber(row.experience_score),
+    keywordScore: toNumber(row.keyword_score),
+    educationScore: toNumber(row.education_score),
+    matchingSkills: toStringArray(row.matching_skills),
+    missingSkills: toStringArray(row.missing_skills),
+    recommendations: toStringArray(row.recommendations),
+    createdAt: row.created_at,
+  };
+}
+
+function formatApplication(row: any) {
+  return {
+    id: row.id,
+    company: row.company,
+    jobTitle: row.job_title,
+    status: row.status,
+    appliedDate: row.applied_date,
+    jobUrl: row.job_url ?? undefined,
+    notes: row.notes ?? undefined,
+  };
+}
+
+function formatInterview(row: any) {
+  return {
+    id: row.id,
+    title: row.title,
+    role: row.role,
+    progress: toNumber(row.progress),
+    questions: Array.isArray(row.questions) ? row.questions : [],
+    createdAt: row.created_at,
+  };
+}
+
+function formatActivity(row: any) {
+  return {
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    detail: row.detail,
+    timestamp: row.created_at,
+  };
+}
+
 async function addActivity(userId: string, type: string, title: string, detail: string): Promise<void> {
-  const db = await getMongoDb();
-  await db.collection("activities").insertOne({
-    _id: crypto.randomUUID(),
-    userId,
+  const supabase = getSupabase();
+  await supabase.from("activities").insert({
+    id: crypto.randomUUID(),
+    user_id: userId,
     type,
     title,
     detail,
-    createdAt: new Date(),
   });
 }
 
@@ -112,18 +177,27 @@ ${jobDescription.slice(0, 35_000)}`);
 router.get("/dashboard", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const db = await getMongoDb();
-  const [resumes, jobs, matches, applications, interviews, activity, topMatches] = await Promise.all([
-    db.collection("resumes").find({ userId }).sort({ uploadedAt: -1 }).limit(5).toArray(),
-    db.collection("jobs").find({ userId }).sort({ createdAt: -1 }).limit(5).toArray(),
-    db.collection("matches").find({ userId }).sort({ createdAt: -1 }).limit(100).toArray(),
-    db.collection("applications").find({ userId }).sort({ appliedDate: -1 }).limit(100).toArray(),
-    db.collection("interviews").find({ userId }).sort({ createdAt: -1 }).limit(100).toArray(),
-    db.collection("activities").find({ userId }).sort({ createdAt: -1 }).limit(6).toArray(),
-    db.collection("matches").find({ userId }).sort({ overallScore: -1 }).limit(3).toArray(),
+  const supabase = getSupabase();
+
+  const [resumesRes, jobsRes, matchesRes, applicationsRes, interviewsRes, activityRes, topMatchesRes] = await Promise.all([
+    supabase.from("resumes").select("*").eq("user_id", userId).order("uploaded_at", { ascending: false }).limit(5),
+    supabase.from("jobs").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(5),
+    supabase.from("matches").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(100),
+    supabase.from("applications").select("*").eq("user_id", userId).order("applied_date", { ascending: false }).limit(100),
+    supabase.from("interviews").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(100),
+    supabase.from("activities").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(6),
+    supabase.from("matches").select("*").eq("user_id", userId).order("overall_score", { ascending: false }).limit(3),
   ]);
 
-  const scores = matches.map((item) => toNumber(item.overallScore)).filter((score) => score > 0);
+  const resumes = resumesRes.data ?? [];
+  const jobs = jobsRes.data ?? [];
+  const matches = matchesRes.data ?? [];
+  const applications = applicationsRes.data ?? [];
+  const interviews = interviewsRes.data ?? [];
+  const activity = activityRes.data ?? [];
+  const topMatches = topMatchesRes.data ?? [];
+
+  const scores = matches.map((item) => toNumber(item.overall_score)).filter((score) => score > 0);
   const statusCounts = new Map<string, number>();
   for (const application of applications) {
     const status = typeof application.status === "string" ? application.status : "Wishlist";
@@ -131,7 +205,7 @@ router.get("/dashboard", async (req, res): Promise<void> => {
   }
   const missingCounts = new Map<string, number>();
   for (const match of matches) {
-    for (const skill of toStringArray(match.missingSkills)) {
+    for (const skill of toStringArray(match.missing_skills)) {
       missingCounts.set(skill, (missingCounts.get(skill) ?? 0) + 1);
     }
   }
@@ -145,25 +219,19 @@ router.get("/dashboard", async (req, res): Promise<void> => {
       applicationsTracked: applications.length,
       interviewSessions: interviews.length,
     },
-    activity: activity.map((item) => ({
-      id: item._id,
-      type: item.type,
-      title: item.title,
-      detail: item.detail,
-      timestamp: item.createdAt,
-    })),
+    activity: activity.map(formatActivity),
     topMatches: topMatches.map((item) => ({
-      id: item._id,
-      title: item.jobTitle,
+      id: item.id,
+      title: item.job_title,
       company: item.company,
-      score: toNumber(item.overallScore),
-      matchingSkills: toStringArray(item.matchingSkills),
-      missingSkills: toStringArray(item.missingSkills),
+      score: toNumber(item.overall_score),
+      matchingSkills: toStringArray(item.matching_skills),
+      missingSkills: toStringArray(item.missing_skills),
     })),
     insights: {
       matchHistory: matches.slice(0, 6).reverse().map((item) => ({
-        label: new Date(item.createdAt as Date).toLocaleDateString("en", { month: "short" }),
-        value: toNumber(item.overallScore),
+        label: new Date(item.created_at).toLocaleDateString("en", { month: "short" }),
+        value: toNumber(item.overall_score),
       })),
       missingSkills: [...missingCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([label, value]) => ({ label, value })),
       applicationsByStatus: [...statusCounts.entries()].map(([label, value]) => ({ label, value })),
@@ -174,9 +242,19 @@ router.get("/dashboard", async (req, res): Promise<void> => {
 router.get("/resumes", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const db = await getMongoDb();
-  const rows = await db.collection("resumes").find({ userId }).sort({ uploadedAt: -1 }).toArray();
-  res.json(rows.map((row) => toPublic(row as CareerDocument)));
+  const supabase = getSupabase();
+  const { data: rows, error } = await supabase
+    .from("resumes")
+    .select("*")
+    .eq("user_id", userId)
+    .order("uploaded_at", { ascending: false });
+
+  if (error) {
+    req.log.error({ error }, "Failed to fetch resumes");
+    res.status(500).json({ error: "Failed to fetch resumes." });
+    return;
+  }
+  res.json((rows ?? []).map(formatResume));
 });
 
 router.post("/resumes/upload", upload.single("file"), async (req, res): Promise<void> => {
@@ -192,25 +270,45 @@ router.post("/resumes/upload", upload.single("file"), async (req, res): Promise<
       res.status(400).json({ error: "We could not find enough readable text in that file." });
       return;
     }
-    const db = await getMongoDb();
+    const supabase = getSupabase();
     const id = crypto.randomUUID();
-    const count = await db.collection("resumes").countDocuments({ userId });
-    const row = {
-      _id: id,
-      userId,
-      name: typeof req.body.name === "string" && req.body.name.trim() ? req.body.name.trim() : req.file.originalname.replace(/\.[^.]+$/, ""),
-      fileName: req.file.originalname,
-      fileType: req.file.mimetype || "application/octet-stream",
-      extractedText,
-      uploadedAt: new Date(),
-      isDefault: count === 0,
-      atsScore: null,
+
+    const { count } = await supabase
+      .from("resumes")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId);
+
+    const isDefault = count === 0 || count == null;
+    const name = typeof req.body.name === "string" && req.body.name.trim() ? req.body.name.trim() : req.file.originalname.replace(/\.[^.]+$/, "");
+
+    const insertData = {
+      id,
+      user_id: userId,
+      name,
+      file_name: req.file.originalname,
+      file_type: req.file.mimetype || "application/octet-stream",
+      extracted_text: extractedText,
+      is_default: isDefault,
+      ats_score: null,
       skills: [],
       summary: null,
+      analysis: null,
     };
-    await db.collection("resumes").insertOne(row);
+
+    const { data: row, error: insertError } = await supabase
+      .from("resumes")
+      .insert(insertData)
+      .select("*")
+      .single();
+
+    if (insertError || !row) {
+      req.log.error({ error: insertError }, "Failed to insert resume");
+      res.status(500).json({ error: "Failed to save resume." });
+      return;
+    }
+
     await addActivity(userId, "resume", "Resume uploaded", row.name);
-    res.status(201).json(toPublic(row));
+    res.status(201).json(formatResume(row));
   } catch (error) {
     req.log.error({ error }, "Resume parsing failed");
     res.status(400).json({ error: error instanceof Error ? error.message : "Resume parsing failed." });
@@ -225,16 +323,22 @@ router.post("/resumes/:id/analyze", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Invalid resume id." });
     return;
   }
-  const db = await getMongoDb();
-  const resume = await db.collection("resumes").findOne({ _id: id.data, userId });
-  if (!resume) {
+  const supabase = getSupabase();
+  const { data: resume, error: findError } = await supabase
+    .from("resumes")
+    .select("*")
+    .eq("id", id.data)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (findError || !resume) {
     res.status(404).json({ error: "Resume not found." });
     return;
   }
   try {
-    const raw = await analyzeResumeWithGemini(String(resume.extractedText));
+    const raw = await analyzeResumeWithGemini(String(resume.extracted_text));
     const analysis = {
-      _id: crypto.randomUUID(),
+      id: crypto.randomUUID(),
       userId,
       resumeId: id.data,
       score: toNumber(raw.score),
@@ -248,14 +352,28 @@ router.post("/resumes/:id/analyze", async (req, res): Promise<void> => {
       suggestions: toStringArray(raw.suggestions),
       recommendedSkills: toStringArray(raw.recommendedSkills),
       summarySuggestion: typeof raw.summarySuggestion === "string" ? raw.summarySuggestion : "",
-      createdAt: new Date(),
+      createdAt: new Date().toISOString(),
     };
-    await db.collection("resumes").updateOne(
-      { _id: id.data, userId },
-      { $set: { analysis, atsScore: analysis.score, skills: analysis.recommendedSkills, summary: analysis.summarySuggestion } },
-    );
+
+    const { error: updateError } = await supabase
+      .from("resumes")
+      .update({
+        analysis,
+        ats_score: analysis.score,
+        skills: analysis.recommendedSkills,
+        summary: analysis.summarySuggestion,
+      })
+      .eq("id", id.data)
+      .eq("user_id", userId);
+
+    if (updateError) {
+      req.log.error({ error: updateError }, "Failed to update resume analysis");
+      res.status(500).json({ error: "Failed to save analysis." });
+      return;
+    }
+
     await addActivity(userId, "analysis", "Resume analysis complete", `${analysis.score}/100 ATS signal`);
-    res.json({ id: analysis._id, ...analysis, resumeId: id.data });
+    res.json(analysis);
   } catch (error) {
     req.log.error({ error }, "Resume analysis failed");
     res.status(502).json({ error: "Gemini could not analyze this resume right now. Please try again." });
@@ -271,27 +389,42 @@ router.patch("/resumes/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Invalid resume update." });
     return;
   }
-  const db = await getMongoDb();
+  const supabase = getSupabase();
   if (parsed.data.isDefault) {
-    await db.collection("resumes").updateMany({ userId }, { $set: { isDefault: false } });
+    await supabase.from("resumes").update({ is_default: false }).eq("user_id", userId);
   }
-  const result = await db.collection("resumes").findOneAndUpdate(
-    { _id: id.data, userId },
-    { $set: parsed.data },
-    { returnDocument: "after" },
-  );
-  if (!result) {
+
+  const updateFields: Record<string, unknown> = {};
+  if (parsed.data.name !== undefined) updateFields.name = parsed.data.name;
+  if (parsed.data.isDefault !== undefined) updateFields.is_default = parsed.data.isDefault;
+
+  const { data: updated, error } = await supabase
+    .from("resumes")
+    .update(updateFields)
+    .eq("id", id.data)
+    .eq("user_id", userId)
+    .select("*")
+    .maybeSingle();
+
+  if (error || !updated) {
     res.status(404).json({ error: "Resume not found." });
     return;
   }
-  res.json(toPublic(result as CareerDocument));
+  res.json(formatResume(updated));
 });
 
 router.delete("/resumes/:id", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const result = await (await getMongoDb()).collection("resumes").deleteOne({ _id: req.params.id, userId });
-  if (!result.deletedCount) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("resumes")
+    .delete()
+    .eq("id", req.params.id)
+    .eq("user_id", userId)
+    .select("id");
+
+  if (error || !data || data.length === 0) {
     res.status(404).json({ error: "Resume not found." });
     return;
   }
@@ -301,8 +434,19 @@ router.delete("/resumes/:id", async (req, res): Promise<void> => {
 router.get("/jobs", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const rows = await (await getMongoDb()).collection("jobs").find({ userId }).sort({ createdAt: -1 }).toArray();
-  res.json(rows.map((row) => toPublic(row as CareerDocument)));
+  const supabase = getSupabase();
+  const { data: rows, error } = await supabase
+    .from("jobs")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    req.log.error({ error }, "Failed to fetch jobs");
+    res.status(500).json({ error: "Failed to fetch jobs." });
+    return;
+  }
+  res.json((rows ?? []).map(formatJob));
 });
 
 router.post("/jobs", async (req, res): Promise<void> => {
@@ -313,21 +457,48 @@ router.post("/jobs", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Add a title, company, and job description." });
     return;
   }
-  const row = { _id: crypto.randomUUID(), userId, ...parsed.data, createdAt: new Date() };
-  await (await getMongoDb()).collection("jobs").insertOne(row);
+  const supabase = getSupabase();
+  const id = crypto.randomUUID();
+  const rowData = {
+    id,
+    user_id: userId,
+    title: parsed.data.title,
+    company: parsed.data.company,
+    description: parsed.data.description,
+  };
+
+  const { data: row, error } = await supabase
+    .from("jobs")
+    .insert(rowData)
+    .select("*")
+    .single();
+
+  if (error || !row) {
+    req.log.error({ error }, "Failed to create job");
+    res.status(500).json({ error: "Failed to save job." });
+    return;
+  }
+
   await addActivity(userId, "job", "Job description added", `${row.title} at ${row.company}`);
-  res.status(201).json(toPublic(row));
+  res.status(201).json(formatJob(row));
 });
 
 router.get("/jobs/:id", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const row = await (await getMongoDb()).collection("jobs").findOne({ _id: req.params.id, userId });
-  if (!row) {
+  const supabase = getSupabase();
+  const { data: row, error } = await supabase
+    .from("jobs")
+    .select("*")
+    .eq("id", req.params.id)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error || !row) {
     res.status(404).json({ error: "Job not found." });
     return;
   }
-  res.json(toPublic(row as CareerDocument));
+  res.json(formatJob(row));
 });
 
 router.post("/jobs/:id/match", async (req, res): Promise<void> => {
@@ -338,37 +509,52 @@ router.post("/jobs/:id/match", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Choose a saved resume." });
     return;
   }
-  const db = await getMongoDb();
-  const [job, resume] = await Promise.all([
-    db.collection("jobs").findOne({ _id: req.params.id, userId }),
-    db.collection("resumes").findOne({ _id: parsed.data.resumeId, userId }),
+  const supabase = getSupabase();
+  const [jobRes, resumeRes] = await Promise.all([
+    supabase.from("jobs").select("*").eq("id", req.params.id).eq("user_id", userId).maybeSingle(),
+    supabase.from("resumes").select("*").eq("id", parsed.data.resumeId).eq("user_id", userId).maybeSingle(),
   ]);
+
+  const job = jobRes.data;
+  const resume = resumeRes.data;
+
   if (!job || !resume) {
     res.status(404).json({ error: "Job or resume not found." });
     return;
   }
   try {
-    const raw = await matchWithGemini(String(resume.extractedText), String(job.description));
-    const row = {
-      _id: crypto.randomUUID(),
-      userId,
-      jobId: job._id,
-      resumeId: resume._id,
-      jobTitle: job.title,
+    const raw = await matchWithGemini(String(resume.extracted_text), String(job.description));
+    const rowData = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      job_id: job.id,
+      resume_id: resume.id,
+      job_title: job.title,
       company: job.company,
-      overallScore: toNumber(raw.overallScore),
-      skillScore: toNumber(raw.skillScore),
-      experienceScore: toNumber(raw.experienceScore),
-      keywordScore: toNumber(raw.keywordScore),
-      educationScore: toNumber(raw.educationScore),
-      matchingSkills: toStringArray(raw.matchingSkills),
-      missingSkills: toStringArray(raw.missingSkills),
+      overall_score: toNumber(raw.overallScore),
+      skill_score: toNumber(raw.skillScore),
+      experience_score: toNumber(raw.experienceScore),
+      keyword_score: toNumber(raw.keywordScore),
+      education_score: toNumber(raw.educationScore),
+      matching_skills: toStringArray(raw.matchingSkills),
+      missing_skills: toStringArray(raw.missingSkills),
       recommendations: toStringArray(raw.recommendations),
-      createdAt: new Date(),
     };
-    await db.collection("matches").insertOne(row);
-    await addActivity(userId, "match", "New job match ready", `${row.overallScore}% fit for ${row.title}`);
-    res.json(toPublic(row));
+
+    const { data: row, error: insertError } = await supabase
+      .from("matches")
+      .insert(rowData)
+      .select("*")
+      .single();
+
+    if (insertError || !row) {
+      req.log.error({ error: insertError }, "Failed to create match");
+      res.status(500).json({ error: "Failed to save match." });
+      return;
+    }
+
+    await addActivity(userId, "match", "New job match ready", `${row.overall_score}% fit for ${row.job_title}`);
+    res.json(formatMatch(row));
   } catch (error) {
     req.log.error({ error }, "Job match failed");
     res.status(502).json({ error: "Gemini could not compare this role right now. Please try again." });
@@ -378,12 +564,19 @@ router.post("/jobs/:id/match", async (req, res): Promise<void> => {
 router.get("/matches/:id", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const row = await (await getMongoDb()).collection("matches").findOne({ _id: req.params.id, userId });
-  if (!row) {
+  const supabase = getSupabase();
+  const { data: row, error } = await supabase
+    .from("matches")
+    .select("*")
+    .eq("id", req.params.id)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error || !row) {
     res.status(404).json({ error: "Match not found." });
     return;
   }
-  res.json(toPublic(row as CareerDocument));
+  res.json(formatMatch(row));
 });
 
 router.post("/ai/improve", async (req, res): Promise<void> => {
@@ -396,7 +589,14 @@ router.post("/ai/improve", async (req, res): Promise<void> => {
   }
   let jobContext = "";
   if (parsed.data.jobId) {
-    const job = await (await getMongoDb()).collection("jobs").findOne({ _id: parsed.data.jobId, userId });
+    const supabase = getSupabase();
+    const { data: job } = await supabase
+      .from("jobs")
+      .select("*")
+      .eq("id", parsed.data.jobId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
     if (job) jobContext = `\nTARGET ROLE:\n${job.title} at ${job.company}\n${job.description}`;
   }
   try {
@@ -418,8 +618,19 @@ ${parsed.data.original}${jobContext}`);
 router.get("/interviews", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const rows = await (await getMongoDb()).collection("interviews").find({ userId }).sort({ createdAt: -1 }).toArray();
-  res.json(rows.map((row) => toPublic(row as CareerDocument)));
+  const supabase = getSupabase();
+  const { data: rows, error } = await supabase
+    .from("interviews")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    req.log.error({ error }, "Failed to fetch interviews");
+    res.status(500).json({ error: "Failed to fetch interviews." });
+    return;
+  }
+  res.json((rows ?? []).map(formatInterview));
 });
 
 router.post("/interviews", async (req, res): Promise<void> => {
@@ -430,9 +641,15 @@ router.post("/interviews", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Choose a resume to generate interview preparation." });
     return;
   }
-  const db = await getMongoDb();
-  const resume = await db.collection("resumes").findOne({ _id: parsed.data.resumeId, userId });
-  const job = parsed.data.jobId ? await db.collection("jobs").findOne({ _id: parsed.data.jobId, userId }) : null;
+  const supabase = getSupabase();
+  const [resumeRes, jobRes] = await Promise.all([
+    supabase.from("resumes").select("*").eq("id", parsed.data.resumeId).eq("user_id", userId).maybeSingle(),
+    parsed.data.jobId ? supabase.from("jobs").select("*").eq("id", parsed.data.jobId).eq("user_id", userId).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+
+  const resume = resumeRes.data;
+  const job = jobRes.data;
+
   if (!resume) {
     res.status(404).json({ error: "Resume not found." });
     return;
@@ -441,7 +658,7 @@ router.post("/interviews", async (req, res): Promise<void> => {
     const raw = await askGemini<{ questions: Array<{ category: string; question: string; suggestion: string }> }>(`Create 8 personalized interview questions using only this resume and optional role. Include technical, behavioral, HR, and project-based categories. Return JSON with a questions array; each item must have category, question, and suggestion. Suggestions should be guidance, not fabricated answers.
 
 RESUME:
-${String(resume.extractedText).slice(0, 35_000)}
+${String(resume.extracted_text).slice(0, 35_000)}
 
 ROLE:
 ${job ? `${job.title} at ${job.company}\n${job.description}` : "No role selected"}`);
@@ -453,18 +670,29 @@ ${job ? `${job.title} at ${job.company}\n${job.description}` : "No role selected
       completed: false,
       order: index,
     })) : [];
-    const row = {
-      _id: crypto.randomUUID(),
-      userId,
+    const rowData = {
+      id: crypto.randomUUID(),
+      user_id: userId,
       title: "Interview practice",
       role: job?.title ?? "General preparation",
       progress: 0,
       questions,
-      createdAt: new Date(),
     };
-    await db.collection("interviews").insertOne(row);
+
+    const { data: row, error: insertError } = await supabase
+      .from("interviews")
+      .insert(rowData)
+      .select("*")
+      .single();
+
+    if (insertError || !row) {
+      req.log.error({ error: insertError }, "Failed to create interview");
+      res.status(500).json({ error: "Failed to save interview session." });
+      return;
+    }
+
     await addActivity(userId, "interview", "Interview prep generated", `${questions.length} questions ready`);
-    res.status(201).json(toPublic(row));
+    res.status(201).json(formatInterview(row));
   } catch (error) {
     req.log.error({ error }, "Interview generation failed");
     res.status(502).json({ error: "Gemini could not generate interview prep right now. Please try again." });
@@ -479,35 +707,56 @@ router.patch("/interviews/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Invalid interview progress." });
     return;
   }
-  const db = await getMongoDb();
-  const row = await db.collection("interviews").findOne({ _id: req.params.id, userId });
-  if (!row) {
+  const supabase = getSupabase();
+  const { data: row, error: findError } = await supabase
+    .from("interviews")
+    .select("*")
+    .eq("id", req.params.id)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (findError || !row) {
     res.status(404).json({ error: "Interview session not found." });
     return;
   }
   const completed = new Set(parsed.data.completedQuestionIds);
-  const questions = (Array.isArray(row.questions) ? row.questions : []).map((question) => ({
-    ...(question as Record<string, unknown>),
-    completed: completed.has(String((question as Record<string, unknown>).id)),
+  const questions = (Array.isArray(row.questions) ? row.questions : []).map((question: any) => ({
+    ...question,
+    completed: completed.has(String(question.id)),
   }));
-  const progress = questions.length ? Math.round((questions.filter((question) => question.completed).length / questions.length) * 100) : 0;
-  const updated = await db.collection("interviews").findOneAndUpdate(
-    { _id: req.params.id, userId },
-    { $set: { questions, progress } },
-    { returnDocument: "after" },
-  );
-  if (!updated) {
+  const progress = questions.length ? Math.round((questions.filter((question: any) => question.completed).length / questions.length) * 100) : 0;
+
+  const { data: updated, error: updateError } = await supabase
+    .from("interviews")
+    .update({ questions, progress })
+    .eq("id", req.params.id)
+    .eq("user_id", userId)
+    .select("*")
+    .maybeSingle();
+
+  if (updateError || !updated) {
     res.status(404).json({ error: "Interview session not found." });
     return;
   }
-  res.json(toPublic(updated as CareerDocument));
+  res.json(formatInterview(updated));
 });
 
 router.get("/applications", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const rows = await (await getMongoDb()).collection("applications").find({ userId }).sort({ appliedDate: -1 }).toArray();
-  res.json(rows.map((row) => toPublic(row as CareerDocument)));
+  const supabase = getSupabase();
+  const { data: rows, error } = await supabase
+    .from("applications")
+    .select("*")
+    .eq("user_id", userId)
+    .order("applied_date", { ascending: false });
+
+  if (error) {
+    req.log.error({ error }, "Failed to fetch applications");
+    res.status(500).json({ error: "Failed to fetch applications." });
+    return;
+  }
+  res.json((rows ?? []).map(formatApplication));
 });
 
 router.post("/applications", async (req, res): Promise<void> => {
@@ -518,10 +767,32 @@ router.post("/applications", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Add a company, role, status, and application date." });
     return;
   }
-  const row = { _id: crypto.randomUUID(), userId, ...parsed.data };
-  await (await getMongoDb()).collection("applications").insertOne(row);
-  await addActivity(userId, "application", "Application tracked", `${row.jobTitle} at ${row.company}`);
-  res.status(201).json(toPublic(row));
+  const supabase = getSupabase();
+  const rowData = {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    company: parsed.data.company,
+    job_title: parsed.data.jobTitle,
+    status: parsed.data.status,
+    applied_date: parsed.data.appliedDate,
+    job_url: parsed.data.jobUrl || null,
+    notes: parsed.data.notes || null,
+  };
+
+  const { data: row, error } = await supabase
+    .from("applications")
+    .insert(rowData)
+    .select("*")
+    .single();
+
+  if (error || !row) {
+    req.log.error({ error }, "Failed to create application");
+    res.status(500).json({ error: "Failed to save application." });
+    return;
+  }
+
+  await addActivity(userId, "application", "Application tracked", `${row.job_title} at ${row.company}`);
+  res.status(201).json(formatApplication(row));
 });
 
 router.patch("/applications/:id", async (req, res): Promise<void> => {
@@ -532,23 +803,42 @@ router.patch("/applications/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Invalid application update." });
     return;
   }
-  const updated = await (await getMongoDb()).collection("applications").findOneAndUpdate(
-    { _id: req.params.id, userId },
-    { $set: parsed.data },
-    { returnDocument: "after" },
-  );
-  if (!updated) {
+  const supabase = getSupabase();
+  const updateFields: Record<string, unknown> = {};
+  if (parsed.data.company !== undefined) updateFields.company = parsed.data.company;
+  if (parsed.data.jobTitle !== undefined) updateFields.job_title = parsed.data.jobTitle;
+  if (parsed.data.status !== undefined) updateFields.status = parsed.data.status;
+  if (parsed.data.appliedDate !== undefined) updateFields.applied_date = parsed.data.appliedDate;
+  if (parsed.data.jobUrl !== undefined) updateFields.job_url = parsed.data.jobUrl || null;
+  if (parsed.data.notes !== undefined) updateFields.notes = parsed.data.notes || null;
+
+  const { data: updated, error } = await supabase
+    .from("applications")
+    .update(updateFields)
+    .eq("id", req.params.id)
+    .eq("user_id", userId)
+    .select("*")
+    .maybeSingle();
+
+  if (error || !updated) {
     res.status(404).json({ error: "Application not found." });
     return;
   }
-  res.json(toPublic(updated as CareerDocument));
+  res.json(formatApplication(updated));
 });
 
 router.delete("/applications/:id", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const result = await (await getMongoDb()).collection("applications").deleteOne({ _id: req.params.id, userId });
-  if (!result.deletedCount) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("applications")
+    .delete()
+    .eq("id", req.params.id)
+    .eq("user_id", userId)
+    .select("id");
+
+  if (error || !data || data.length === 0) {
     res.status(404).json({ error: "Application not found." });
     return;
   }

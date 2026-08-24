@@ -2,7 +2,7 @@ import type { AuthUser } from "@workspace/api-zod";
 import { type Request, type Response } from "express";
 import bcrypt from "bcryptjs";
 import { jwtVerify, SignJWT } from "jose";
-import { getMongoDb } from "./mongodb";
+import { getSupabase } from "./supabase";
 
 export const SESSION_COOKIE = "sid";
 export const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
@@ -17,18 +17,27 @@ export interface StoredUser {
 }
 
 function getJwtSecret(): Uint8Array {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error("JWT_SECRET must be set for authentication.");
+  const secret = process.env.JWT_SECRET || process.env.SESSION_SECRET;
+  if (!secret) throw new Error("JWT_SECRET or SESSION_SECRET must be set for authentication.");
   return new TextEncoder().encode(secret);
 }
 
-export function toAuthUser(user: StoredUser): AuthUser {
+export function toAuthUser(user: {
+  id: string;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  profileImageUrl?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  profile_image_url?: string | null;
+}): AuthUser {
   return {
     id: user.id,
     email: user.email,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    profileImageUrl: user.profileImageUrl,
+    firstName: user.firstName ?? user.first_name ?? null,
+    lastName: user.lastName ?? user.last_name ?? null,
+    profileImageUrl: user.profileImageUrl ?? user.profile_image_url ?? null,
   };
 }
 
@@ -50,12 +59,18 @@ export async function createToken(user: AuthUser): Promise<string> {
 }
 
 export async function getUserFromToken(token: string): Promise<AuthUser | null> {
-  const db = await getMongoDb();
   try {
     const { payload } = await jwtVerify(token, getJwtSecret());
     if (typeof payload.sub !== "string") return null;
-    const user = await db.collection<any>("users").findOne({ _id: payload.sub });
-    return user ? toAuthUser(user as unknown as StoredUser) : null;
+    const supabase = getSupabase();
+    const { data: user, error } = await supabase
+      .from("users")
+      .select("id, email, first_name, last_name, profile_image_url")
+      .eq("id", payload.sub)
+      .maybeSingle();
+
+    if (error || !user) return null;
+    return toAuthUser(user);
   } catch {
     return null;
   }

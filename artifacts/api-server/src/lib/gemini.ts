@@ -1,6 +1,6 @@
 import { logger } from "./logger";
 
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-3.6-flash";
 
 function extractJson(text: string): unknown {
   const trimmed = text.trim().replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
