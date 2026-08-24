@@ -1,0 +1,15 @@
+{
+  "buildCommand": "pnpm --filter @workspace/ai-resume-job-matcher run build",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "outputDirectory": "artifacts/ai-resume-job-matcher/dist/public",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
