@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "AI Resume & Job Matcher"
+description = "A production-minded AI career platform that helps job seekers analyze resumes, match them to roles, identify skill gaps, improve their materials, prepare for interviews, and track applications."
+version = "1.0.0"
+id = "artifacts/ai-resume-job-matcher"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22632
+
+[services.development]
+run = "pnpm --filter @workspace/ai-resume-job-matcher run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/ai-resume-job-matcher", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/ai-resume-job-matcher/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22632"
+BASE_PATH = "/"

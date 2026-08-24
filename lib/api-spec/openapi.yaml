@@ -1,0 +1,1062 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: Auth
+    description: Browser authentication endpoints.
+  - name: Career
+    description: Resume, job matching, interview prep, and application tracking endpoints.
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the current authenticated user
+      responses:
+        "200":
+          description: Authentication state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserEnvelope"
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerUser
+      summary: Register with an email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthCredentials"
+      responses:
+        "201":
+          description: Account created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: Email already registered
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: loginUser
+      summary: Log in with an email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthCredentials"
+      responses:
+        "200":
+          description: Logged in
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutUser
+      summary: Log out and clear the session cookie
+      responses:
+        "200":
+          description: Logged out
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Legacy browser login compatibility endpoint
+      responses:
+        "405":
+          description: Use the email/password login endpoint
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Legacy OIDC callback compatibility endpoint
+      responses:
+        "410":
+          description: OIDC authentication has been removed
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: End the browser session
+      responses:
+        "302":
+          description: Redirect after logout
+
+  /dashboard:
+    get:
+      tags: [Career]
+      operationId: getDashboard
+      summary: Get the current user's career dashboard
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /resumes:
+    get:
+      tags: [Career]
+      operationId: listResumes
+      summary: List the current user's resumes
+      responses:
+        "200":
+          description: Resumes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Resume"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /resumes/upload:
+    post:
+      tags: [Career]
+      operationId: uploadResume
+      summary: Upload a resume file (PDF, DOCX, or text)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ResumeUploadInput"
+      responses:
+        "201":
+          description: Resume uploaded and text extracted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resume"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /resumes/{id}/analyze:
+    post:
+      tags: [Career]
+      operationId: analyzeResume
+      summary: Run AI ATS analysis on a resume
+      parameters:
+        - $ref: "#/components/parameters/ResumeId"
+      responses:
+        "200":
+          description: Resume analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResumeAnalysis"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /resumes/{id}:
+    patch:
+      tags: [Career]
+      operationId: updateResume
+      summary: Rename a resume or mark it as the default
+      parameters:
+        - $ref: "#/components/parameters/ResumeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeUpdateInput"
+      responses:
+        "200":
+          description: Updated resume
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resume"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Career]
+      operationId: deleteResume
+      summary: Delete a resume
+      parameters:
+        - $ref: "#/components/parameters/ResumeId"
+      responses:
+        "204":
+          description: Resume deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /jobs:
+    get:
+      tags: [Career]
+      operationId: listJobs
+      summary: List saved job descriptions
+      responses:
+        "200":
+          description: Jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Career]
+      operationId: createJob
+      summary: Save a job description
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobInput"
+      responses:
+        "201":
+          description: Job created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /jobs/{id}:
+    get:
+      tags: [Career]
+      operationId: getJob
+      summary: Get a saved job description
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /jobs/{id}/match:
+    post:
+      tags: [Career]
+      operationId: matchJob
+      summary: Run an AI match between a saved job and a resume
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchJobInput"
+      responses:
+        "200":
+          description: Match result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Match"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /matches/{id}:
+    get:
+      tags: [Career]
+      operationId: getMatch
+      summary: Get a job match result
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Match"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /ai/improve:
+    post:
+      tags: [Career]
+      operationId: improveResumeSection
+      summary: Rewrite a resume section with AI, optionally targeted at a saved job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImproveSectionInput"
+      responses:
+        "200":
+          description: Improved section
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImproveSectionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /interviews:
+    get:
+      tags: [Career]
+      operationId: listInterviews
+      summary: List interview practice sessions
+      responses:
+        "200":
+          description: Interview sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Interview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Career]
+      operationId: createInterview
+      summary: Generate a new AI interview practice session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewInput"
+      responses:
+        "201":
+          description: Interview session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /interviews/{id}:
+    patch:
+      tags: [Career]
+      operationId: updateInterviewProgress
+      summary: Mark interview questions as completed
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewProgressInput"
+      responses:
+        "200":
+          description: Updated interview session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /applications:
+    get:
+      tags: [Career]
+      operationId: listApplications
+      summary: List tracked job applications
+      responses:
+        "200":
+          description: Applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Application"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Career]
+      operationId: createApplication
+      summary: Track a new job application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationInput"
+      responses:
+        "201":
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /applications/{id}:
+    patch:
+      tags: [Career]
+      operationId: updateApplication
+      summary: Update a tracked job application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationUpdateInput"
+      responses:
+        "200":
+          description: Updated application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Career]
+      operationId: deleteApplication
+      summary: Delete a tracked job application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Application deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  parameters:
+    ResumeId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    JobId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    UpstreamError:
+      description: Upstream AI provider error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    AuthUser:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: ["string", "null"] }
+        firstName: { type: ["string", "null"] }
+        lastName: { type: ["string", "null"] }
+        profileImageUrl: { type: ["string", "null"] }
+      required: [id, email, firstName, lastName, profileImageUrl]
+    AuthCredentials:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    AuthUserEnvelope:
+      type: object
+      properties:
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/AuthUser"
+            - type: "null"
+      required: [user]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    ResumeAnalysis:
+      type: object
+      properties:
+        id:
+          type: string
+        resumeId:
+          type: string
+        userId:
+          type: string
+        score:
+          type: number
+        structureScore:
+          type: number
+        clarityScore:
+          type: number
+        impactScore:
+          type: number
+        keywordScore:
+          type: number
+        strengths:
+          type: array
+          items: { type: string }
+        weaknesses:
+          type: array
+          items: { type: string }
+        missingKeywords:
+          type: array
+          items: { type: string }
+        suggestions:
+          type: array
+          items: { type: string }
+        recommendedSkills:
+          type: array
+          items: { type: string }
+        summarySuggestion:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - resumeId
+        - score
+        - structureScore
+        - clarityScore
+        - impactScore
+        - keywordScore
+        - strengths
+        - weaknesses
+        - missingKeywords
+        - suggestions
+        - recommendedSkills
+        - summarySuggestion
+        - createdAt
+
+    Resume:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        fileName:
+          type: string
+        fileType:
+          type: string
+        extractedText:
+          type: string
+        uploadedAt:
+          type: string
+          format: date-time
+        isDefault:
+          type: boolean
+        atsScore:
+          type: ["number", "null"]
+        skills:
+          type: array
+          items: { type: string }
+        summary:
+          type: ["string", "null"]
+        analysis:
+          $ref: "#/components/schemas/ResumeAnalysis"
+      required:
+        - id
+        - name
+        - fileName
+        - fileType
+        - extractedText
+        - uploadedAt
+        - isDefault
+        - atsScore
+        - skills
+        - summary
+
+    ResumeUploadInput:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        name:
+          type: string
+      required: [file]
+
+    ResumeUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+        isDefault:
+          type: boolean
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        company:
+          type: string
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, title, company, description, createdAt]
+
+    JobInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        company:
+          type: string
+          minLength: 1
+          maxLength: 160
+        description:
+          type: string
+          minLength: 20
+          maxLength: 40000
+      required: [title, company, description]
+
+    MatchJobInput:
+      type: object
+      properties:
+        resumeId:
+          type: string
+      required: [resumeId]
+
+    Match:
+      type: object
+      properties:
+        id:
+          type: string
+        jobId:
+          type: string
+        resumeId:
+          type: string
+        jobTitle:
+          type: string
+        company:
+          type: string
+        overallScore:
+          type: number
+        skillScore:
+          type: number
+        experienceScore:
+          type: number
+        keywordScore:
+          type: number
+        educationScore:
+          type: number
+        matchingSkills:
+          type: array
+          items: { type: string }
+        missingSkills:
+          type: array
+          items: { type: string }
+        recommendations:
+          type: array
+          items: { type: string }
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - jobId
+        - resumeId
+        - jobTitle
+        - company
+        - overallScore
+        - skillScore
+        - experienceScore
+        - keywordScore
+        - educationScore
+        - matchingSkills
+        - missingSkills
+        - recommendations
+        - createdAt
+
+    ImproveSectionInput:
+      type: object
+      properties:
+        section:
+          type: string
+          minLength: 1
+          maxLength: 80
+        original:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        jobId:
+          type: ["string", "null"]
+      required: [section, original]
+
+    ImproveSectionResponse:
+      type: object
+      properties:
+        original:
+          type: string
+        improved:
+          type: string
+        changes:
+          type: array
+          items: { type: string }
+      required: [original, improved, changes]
+
+    InterviewQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+        category:
+          type: string
+        question:
+          type: string
+        suggestion:
+          type: string
+        completed:
+          type: boolean
+        order:
+          type: number
+      required: [id, category, question, suggestion, completed, order]
+
+    Interview:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        role:
+          type: string
+        progress:
+          type: number
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/InterviewQuestion"
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, title, role, progress, questions, createdAt]
+
+    InterviewInput:
+      type: object
+      properties:
+        resumeId:
+          type: string
+        jobId:
+          type: string
+        categories:
+          type: array
+          items: { type: string }
+      required: [resumeId]
+
+    InterviewProgressInput:
+      type: object
+      properties:
+        completedQuestionIds:
+          type: array
+          items: { type: string }
+      required: [completedQuestionIds]
+
+    ApplicationStatus:
+      type: string
+      enum: [Wishlist, Applied, Assessment, Interview, Offer, Rejected]
+
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+        company:
+          type: string
+        jobTitle:
+          type: string
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        appliedDate:
+          type: string
+        jobUrl:
+          type: string
+        notes:
+          type: string
+      required: [id, company, jobTitle, status, appliedDate]
+
+    ApplicationInput:
+      type: object
+      properties:
+        company:
+          type: string
+          minLength: 1
+          maxLength: 160
+        jobTitle:
+          type: string
+          minLength: 1
+          maxLength: 160
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        appliedDate:
+          type: string
+          minLength: 1
+        jobUrl:
+          type: string
+          maxLength: 500
+        notes:
+          type: string
+          maxLength: 4000
+      required: [company, jobTitle, status, appliedDate]
+
+    ApplicationUpdateInput:
+      type: object
+      properties:
+        company:
+          type: string
+          minLength: 1
+          maxLength: 160
+        jobTitle:
+          type: string
+          minLength: 1
+          maxLength: 160
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        appliedDate:
+          type: string
+          minLength: 1
+        jobUrl:
+          type: string
+          maxLength: 500
+        notes:
+          type: string
+          maxLength: 4000
+
+    DashboardStats:
+      type: object
+      properties:
+        resumesAnalyzed:
+          type: number
+        jobsMatched:
+          type: number
+        averageMatchScore:
+          type: number
+        applicationsTracked:
+          type: number
+        interviewSessions:
+          type: number
+      required:
+        - resumesAnalyzed
+        - jobsMatched
+        - averageMatchScore
+        - applicationsTracked
+        - interviewSessions
+
+    ActivityItem:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        title:
+          type: string
+        detail:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+      required: [id, type, title, detail, timestamp]
+
+    TopMatch:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: ["string", "null"]
+        company:
+          type: string
+        score:
+          type: number
+        matchingSkills:
+          type: array
+          items: { type: string }
+        missingSkills:
+          type: array
+          items: { type: string }
+      required: [id, company, score, matchingSkills, missingSkills]
+
+    ChartPoint:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: number
+      required: [label, value]
+
+    DashboardInsights:
+      type: object
+      properties:
+        matchHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChartPoint"
+        missingSkills:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChartPoint"
+        applicationsByStatus:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChartPoint"
+      required: [matchHistory, missingSkills, applicationsByStatus]
+
+    DashboardResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/AuthUser"
+        stats:
+          $ref: "#/components/schemas/DashboardStats"
+        activity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityItem"
+        topMatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopMatch"
+        insights:
+          $ref: "#/components/schemas/DashboardInsights"
+      required: [user, stats, activity, topMatches, insights]

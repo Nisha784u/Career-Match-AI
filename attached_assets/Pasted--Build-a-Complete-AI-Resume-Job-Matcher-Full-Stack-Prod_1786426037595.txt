@@ -1,0 +1,950 @@
+# 🚀 Build a Complete AI Resume & Job Matcher — Full-Stack Production Project
+
+Build a **complete, fully functional, production-quality AI Resume & Job Matcher web application** from scratch.
+
+This must NOT be a static UI/demo. Implement the **frontend, backend, database, authentication, AI integration, resume parsing, job matching, dashboard, application tracking, README, screenshots, and GitHub setup** as one complete project.
+
+## ⚠️ IMPORTANT DESIGN REQUIREMENT
+
+I already have another project called **NexusFlow**.
+
+This project MUST look and feel **completely different from NexusFlow**.
+
+### Do NOT:
+
+* Reuse NexusFlow's color palette
+* Reuse NexusFlow's dark SaaS visual style
+* Reuse its layouts
+* Reuse its cards/dashboard appearance
+* Reuse its navigation style
+* Reuse its animations
+* Reuse its typography hierarchy
+* Make it look like another version of a project-management dashboard
+
+Create a completely new visual identity.
+
+---
+
+# 🎨 DESIGN & UI
+
+Create a **premium modern AI career platform**.
+
+### Color direction
+
+Use a fresh **blue + violet + soft indigo** visual identity with white/light surfaces.
+
+Primary visual style:
+
+* White / very light backgrounds
+* Blue
+* Indigo
+* Violet
+* Soft gradients
+* Subtle borders
+* Soft shadows
+* Clean typography
+* Occasional glassmorphism where appropriate
+
+Do NOT make the entire application dark.
+
+The interface should feel like a premium product similar to a modern AI career platform.
+
+### Design goals
+
+* Clean
+* Professional
+* Premium
+* Modern
+* Recruiter-friendly
+* Highly polished
+* Responsive
+* Accessible
+* Minimal but visually impressive
+
+Avoid excessive gradients, excessive rounded cards, clutter, or unnecessary decorative elements.
+
+---
+
+# ✨ ANIMATIONS
+
+Use tasteful modern animations throughout the application.
+
+Include:
+
+* Smooth page transitions
+* Hero entrance animations
+* Fade/slide animations
+* Button hover effects
+* Card hover interactions
+* Animated progress bars
+* Animated ATS score
+* Circular score animation
+* Skill tag animations
+* Upload animation
+* Skeleton loaders
+* Smooth modal transitions
+* Toast notifications
+* Dashboard number/count animations
+* Subtle chart animations
+* Micro-interactions on important actions
+
+Animations must remain professional and fast.
+
+Do NOT use excessive bouncing or distracting animations.
+
+Use **Framer Motion / Motion** where appropriate.
+
+---
+
+# 🧑‍💻 TECH STACK
+
+### Frontend
+
+* React
+* TypeScript
+* Vite
+* Tailwind CSS
+* shadcn/ui or another clean component system
+* Lucide React icons
+* Recharts
+* Framer Motion / Motion
+
+### Backend
+
+* Node.js
+* Express.js
+* TypeScript where practical
+* REST API architecture
+
+### Database
+
+Use **MongoDB**.
+
+Store:
+
+* Users
+* Resumes
+* Job descriptions
+* Match analyses
+* Applications
+* Interview questions
+* User preferences
+
+### Authentication
+
+Implement:
+
+* Sign up
+* Login
+* Logout
+* Password hashing
+* JWT authentication
+* Protected routes
+* Persistent sessions
+
+Never store plain-text passwords.
+
+### AI
+
+Use **Google Gemini API**.
+
+Create a clean server-side AI service.
+
+The Gemini API key must NEVER be exposed in frontend code.
+
+Use environment variables.
+
+---
+
+# 🏠 LANDING PAGE
+
+Create a beautiful professional landing page.
+
+Sections:
+
+### Hero
+
+Headline:
+
+**"Turn Your Resume Into Your Next Opportunity."**
+
+Supporting text explaining that the platform analyzes resumes, matches candidates with jobs, identifies skill gaps and prepares them for interviews.
+
+CTA buttons:
+
+**Analyze My Resume**
+
+**See How It Works**
+
+Include a visually impressive AI career/resume illustration or abstract animated visual.
+
+### Trust/Feature section
+
+Show key capabilities:
+
+📄 Resume Analysis
+🎯 Job Matching
+📊 ATS Scoring
+🧠 Skill Gap Detection
+✍️ Resume Improvement
+🎤 Interview Preparation
+
+### How It Works
+
+1. Upload Resume
+2. Add Job Description
+3. AI Analyzes Both
+4. Get Match Score
+5. Improve & Prepare
+
+### Final CTA
+
+Encourage users to analyze their resume.
+
+---
+
+# 🔐 AUTHENTICATION
+
+Create polished:
+
+* Login page
+* Sign-up page
+* Forgot password UI
+* Logout functionality
+
+Use form validation and proper error messages.
+
+After login redirect users to the dashboard.
+
+---
+
+# 📊 DASHBOARD
+
+Create a completely different dashboard design from NexusFlow.
+
+Dashboard should include:
+
+### Header
+
+* User profile
+* Notifications
+* Theme toggle
+* Settings
+
+### Overview
+
+Show:
+
+* Resumes analyzed
+* Jobs matched
+* Average match score
+* Applications tracked
+* Interview sessions
+
+### Recent Activity
+
+Examples:
+
+* Resume analyzed
+* New job matched
+* Resume improved
+* Interview completed
+
+### Top Job Matches
+
+Display jobs with:
+
+* Company
+* Job title
+* Match percentage
+* Matching skills
+* Missing skills
+* View details button
+
+### Career Insights
+
+Use charts to visualize:
+
+* Most common missing skills
+* Match score history
+* Applications by status
+* Skill growth
+
+---
+
+# 📄 RESUME MANAGEMENT
+
+Create a dedicated Resume section.
+
+Users should be able to:
+
+* Upload PDF resume
+* Upload DOC/DOCX if supported
+* View uploaded resumes
+* Rename resumes
+* Delete resumes
+* Set a default resume
+* Analyze resume
+
+Extract text from uploaded resumes.
+
+Show:
+
+### Resume Overview
+
+* Contact information
+* Skills
+* Education
+* Experience
+* Projects
+* Certifications
+
+Do not invent information.
+
+---
+
+# 🤖 AI RESUME ANALYSIS
+
+When the user analyzes a resume, Gemini should evaluate:
+
+* Resume structure
+* Skills
+* Experience
+* Projects
+* Education
+* Keywords
+* Achievements
+* Clarity
+* Impact
+* ATS compatibility
+
+Generate:
+
+### ATS Score
+
+Example:
+
+**82 / 100**
+
+Show this using an attractive animated circular progress indicator.
+
+Also provide:
+
+### Strengths
+
+### Weaknesses
+
+### Missing Keywords
+
+### Improvement Suggestions
+
+### Recommended Skills
+
+### Resume Summary Suggestions
+
+All AI results should be based on the uploaded resume.
+
+---
+
+# 💼 JOB DESCRIPTION MATCHER
+
+Create a page where users can:
+
+* Paste a job description
+* Enter company name
+* Enter job title
+* Select saved resume
+
+Then click:
+
+**Analyze Job Match**
+
+AI compares:
+
+Resume vs Job Description.
+
+Generate:
+
+### Overall Match Score
+
+Example:
+
+**87% Match**
+
+Break it into:
+
+* Technical Skills
+* Experience
+* Education
+* Keywords
+* Projects
+* Responsibilities
+
+Show:
+
+### Matching Skills
+
+Example:
+
+✓ React
+✓ JavaScript
+✓ Node.js
+✓ MongoDB
+
+### Missing Skills
+
+Example:
+
+○ AWS
+○ Docker
+○ Kubernetes
+
+### Recommended Improvements
+
+Tell the user exactly what they should improve.
+
+---
+
+# 📈 MATCH RESULT PAGE
+
+Create a highly polished analysis page.
+
+Include:
+
+* Overall match score
+* Skill match percentage
+* Experience match
+* Keyword match
+* Education match
+* Strengths
+* Missing skills
+* Recommended actions
+
+Use:
+
+* Progress bars
+* Charts
+* Icons
+* Animated score
+* Skill badges
+* Comparison sections
+
+Make this one of the most visually impressive pages.
+
+---
+
+# ✍️ AI RESUME IMPROVEMENT
+
+Add an AI Resume Improvement feature.
+
+Allow the user to choose:
+
+* Professional Summary
+* Experience Bullet
+* Project Description
+* Skills Section
+
+AI should rewrite the selected section to make it:
+
+* Clear
+* Professional
+* Achievement-oriented
+* ATS-friendly
+* Relevant to the selected job
+
+Show:
+
+**Original**
+
+vs
+
+**AI Improved**
+
+Include:
+
+**Copy**
+
+button.
+
+Do not fabricate experience or achievements.
+
+---
+
+# 🎤 AI INTERVIEW PREPARATION
+
+Create an Interview Preparation section.
+
+Generate interview questions based on:
+
+* Resume
+* Selected job description
+* Candidate skills
+
+Categories:
+
+### Technical
+
+### Behavioral
+
+### HR
+
+### Project-based
+
+Allow users to:
+
+* Start interview preparation
+* View questions
+* Reveal AI suggestions
+* Mark questions as completed
+* Track progress
+
+Also generate:
+
+**"Why are you a good fit for this role?"**
+
+and similar personalized questions.
+
+---
+
+# 📋 APPLICATION TRACKER
+
+Create a simple job application tracker.
+
+Statuses:
+
+* Wishlist
+* Applied
+* Assessment
+* Interview
+* Offer
+* Rejected
+
+Users can:
+
+* Add applications
+* Edit applications
+* Delete applications
+* Change status
+* Add company
+* Add job title
+* Add application date
+* Add job URL
+* Add notes
+
+Display applications in a clean visual layout.
+
+---
+
+# 🔔 NOTIFICATIONS
+
+Implement notifications for events such as:
+
+* Resume analysis completed
+* Job match completed
+* Interview preparation generated
+* Application status updated
+
+Use Lucide icons.
+
+---
+
+# ⚙️ SETTINGS
+
+Create settings page with:
+
+### Profile
+
+* Name
+* Email
+* Profile information
+
+### Preferences
+
+* Theme
+* Notifications
+
+### Security
+
+* Change password
+* Logout
+
+---
+
+# 🧠 AI ARCHITECTURE
+
+Keep all Gemini calls on the backend.
+
+Create a reusable AI service.
+
+Suggested structure:
+
+/server
+/services
+aiService
+resumeParser
+authService
+
+AI endpoints should handle:
+
+* Resume analysis
+* Job matching
+* Resume improvement
+* Interview generation
+
+Use structured JSON responses from Gemini whenever possible.
+
+Validate AI responses before sending them to the frontend.
+
+Handle API failures gracefully.
+
+---
+
+# 🛡️ SECURITY
+
+Implement:
+
+* JWT authentication
+* Password hashing
+* Protected API routes
+* Input validation
+* File validation
+* File size limits
+* Secure environment variables
+* Proper error handling
+* No API keys in frontend
+* No sensitive data in GitHub
+
+Create a proper `.env.example`.
+
+Never commit `.env`.
+
+---
+
+# 📱 RESPONSIVENESS
+
+The entire application must work beautifully on:
+
+* Desktop
+* Laptop
+* Tablet
+* Mobile
+
+Do not simply shrink desktop layouts.
+
+Create proper responsive navigation and mobile layouts.
+
+---
+
+# 🧩 ICONS
+
+Use **Lucide React icons** throughout the application.
+
+Use icons for:
+
+* Resume
+* Jobs
+* AI
+* Skills
+* Analytics
+* Interview
+* Applications
+* Settings
+* Notifications
+* Profile
+* Upload
+* Search
+* Edit
+* Delete
+* Success/error states
+
+Do not use random emoji as the primary UI icons.
+
+---
+
+# 🧪 ERROR & LOADING STATES
+
+Every major async action must have:
+
+* Loading state
+* Skeleton state where appropriate
+* Empty state
+* Error state
+* Success feedback
+
+Examples:
+
+If no resume exists:
+
+**"Upload your first resume to get started."**
+
+If no jobs exist:
+
+**"Add a job description to see your compatibility score."**
+
+---
+
+# 📁 PROJECT STRUCTURE
+
+Use a clean professional structure.
+
+Example:
+
+/src
+/components
+/pages
+/layouts
+/hooks
+/services
+/utils
+/types
+
+/server
+/controllers
+/routes
+/models
+/middleware
+/services
+/utils
+
+Keep frontend and backend logically separated.
+
+Use reusable components instead of duplicating code.
+
+---
+
+# 🗄️ DATABASE MODELS
+
+Create appropriate MongoDB schemas for:
+
+### User
+
+* name
+* email
+* passwordHash
+* preferences
+* createdAt
+
+### Resume
+
+* userId
+* name
+* file information
+* extractedText
+* analysis
+* createdAt
+
+### Job
+
+* userId
+* title
+* company
+* description
+* createdAt
+
+### MatchAnalysis
+
+* userId
+* resumeId
+* jobId
+* overallScore
+* skillScore
+* keywordScore
+* experienceScore
+* educationScore
+* matchingSkills
+* missingSkills
+* recommendations
+* createdAt
+
+### Application
+
+* userId
+* company
+* jobTitle
+* status
+* jobUrl
+* notes
+* appliedDate
+
+### InterviewSession
+
+* userId
+* resumeId
+* jobId
+* questions
+* progress
+* createdAt
+
+---
+
+# 🌱 DEMO DATA
+
+Provide realistic demo data for development/testing.
+
+Use Indian names and realistic Indian companies where appropriate.
+
+Do NOT use:
+
+* John Doe
+* Jane Doe
+* fake generic western demo identities
+
+Use names such as:
+
+* Nisha
+* Aarav
+* Priya
+* Rohan
+* Ananya
+
+Demo data must clearly be marked as demo data.
+
+---
+
+# ♿ ACCESSIBILITY
+
+Implement:
+
+* Proper labels
+* Keyboard navigation
+* Accessible buttons
+* Good contrast
+* Semantic HTML
+* Focus states
+* ARIA labels where necessary
+
+---
+
+# 📖 README.md
+
+Create a **short, professional GitHub README**.
+
+Do NOT create a huge README.
+
+Include:
+
+# 🤖 AI Resume & Job Matcher
+
+A short 2–3 sentence overview.
+
+## ✨ Features
+
+Use icons/emojis sparingly:
+
+* 📄 AI Resume Analysis
+* 🎯 Job Match Scoring
+* 📊 ATS Analysis
+* 🧠 Skill Gap Detection
+* ✍️ AI Resume Improvement
+* 🎤 Interview Preparation
+* 📋 Application Tracker
+* 🔐 Secure Authentication
+
+## 🛠️ Tech Stack
+
+Frontend, backend, database and AI technologies.
+
+## 📸 Screenshots
+
+Add a clean screenshot gallery using Markdown image references.
+
+Include screenshots of approximately:
+
+* Landing page
+* Dashboard
+* Resume analysis
+* Job match results
+* Interview preparation
+* Application tracker
+
+If screenshots need to be generated after the application is running, capture the actual application screens and place them in a `/screenshots` directory.
+
+## ⚙️ Setup
+
+Keep setup instructions short and clear.
+
+Include environment variables using `.env.example`.
+
+## 🚀 Highlights
+
+Mention that the application uses Gemini AI, MongoDB, JWT authentication and resume/job analysis.
+
+Do not write a long essay.
+
+---
+
+# 📸 SCREENSHOTS
+
+After the application is functional, create real screenshots of the actual application.
+
+Do NOT use placeholder screenshots.
+
+Capture important pages and save them under:
+
+/screenshots
+
+Use these screenshots in README.md.
+
+---
+
+# 🧹 CODE QUALITY
+
+Before finishing:
+
+* Remove unused imports
+* Remove unused components
+* Remove console errors
+* Fix TypeScript errors
+* Fix broken routes
+* Fix responsive issues
+* Fix API errors
+* Ensure environment variables are documented
+* Ensure build works
+* Ensure frontend and backend communicate correctly
+* Ensure database operations work
+
+Do not leave unfinished TODO sections.
+
+---
+
+# 🔗 GITHUB
+
+After everything is complete:
+
+1. Initialize Git if necessary.
+2. Create a **PRIVATE GitHub repository** for this project.
+3. Use a professional repository name:
+
+**ai-resume-job-matcher**
+
+4. Add `.gitignore`.
+5. NEVER commit `.env`, API keys, passwords or secrets.
+6. Add `.env.example`.
+7. Add README.md.
+8. Add screenshots.
+9. Commit the complete project.
+10. Push everything to the private GitHub repository.
+
+Before pushing, verify that no secrets are included in Git history or files.
+
+---
+
+# 🚨 FINAL REQUIREMENT
+
+Do NOT stop after generating the frontend.
+
+I want the complete working application:
+
+**Frontend + Backend + MongoDB + Authentication + Gemini AI + Resume Parsing + Job Matching + ATS Analysis + Skill Gap + Resume Improvement + Interview Preparation + Application Tracker + Responsive UI + Animations + README + Screenshots + Private GitHub Repository**
+
+Everything should work together end-to-end.
+
+If something cannot be implemented exactly as requested because of an external API limitation, implement the closest production-ready alternative and clearly document the limitation.
+
+Prioritize **functionality, polished UI, security, responsiveness and real data flow** over unnecessary complexity.
+
+Before declaring the project complete, test the major user flow:
+
+**Sign up → Login → Upload Resume → Analyze Resume → Add Job → Match Resume → View Match Score → Get Skill Gap → Improve Resume → Generate Interview Questions → Track Application**
+
+The final result should look like a **real 2026 AI SaaS product**, not a student template or simple AI API demo.
