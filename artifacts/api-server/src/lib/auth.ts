@@ -2,7 +2,7 @@ import type { AuthUser } from "@workspace/api-zod";
 import { type Request, type Response } from "express";
 import bcrypt from "bcryptjs";
 import { jwtVerify, SignJWT } from "jose";
-import { getSupabase } from "./supabase";
+import { getSupabase } from "./supabase.js";
 
 export const SESSION_COOKIE = "sid";
 export const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;

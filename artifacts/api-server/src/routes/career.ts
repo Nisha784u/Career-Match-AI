@@ -1,9 +1,9 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { askGemini } from "../lib/gemini";
-import { getSupabase } from "../lib/supabase";
-import { extractResumeText } from "../lib/resume-parser";
+import { askGemini } from "../lib/gemini.js";
+import { getSupabase } from "../lib/supabase.js";
+import { extractResumeText } from "../lib/resume-parser.js";
 
 const router: IRouter = Router();
 const upload = multer({

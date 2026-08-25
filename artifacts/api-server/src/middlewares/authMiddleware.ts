@@ -1,6 +1,6 @@
 import type { AuthUser } from "@workspace/api-zod";
 import { type NextFunction, type Request, type Response } from "express";
-import { clearSession, getToken, getUserFromToken } from "../lib/auth";
+import { clearSession, getToken, getUserFromToken } from "../lib/auth.js";
 
 declare global {
   namespace Express {

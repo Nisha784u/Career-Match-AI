@@ -1,4 +1,4 @@
-import { logger } from "./logger";
+import { logger } from "./logger.js";
 
 const GEMINI_MODEL = "gemini-3.6-flash";
 

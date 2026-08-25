@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
 import { GetCurrentAuthUserResponse } from "@workspace/api-zod";
 import { Router, type IRouter } from "express";
-import { getSupabase } from "../lib/supabase";
+import { getSupabase } from "../lib/supabase.js";
 import {
   clearSession,
   createToken,
   hashPassword,
   setSessionCookie,
   verifyPassword,
-} from "../lib/auth";
+} from "../lib/auth.js";
 
 const router: IRouter = Router();
 
