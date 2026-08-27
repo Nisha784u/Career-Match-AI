@@ -2,6 +2,7 @@
 
 **Career Match AI** is a full-stack AI-powered career workspace that helps candidates analyze resumes, match jobs, prepare for interviews, and track applications.
 
+Live Demo: https://career-match-ip2lzje61-nisha784us-projects.vercel.app
 ## ✨ Features
 
 * 📄 **AI Resume Analyzer** — ATS score, strengths, weaknesses & improvement suggestions
